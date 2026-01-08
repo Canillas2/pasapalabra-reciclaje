@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pasapalabra Reciclaje</title>
+    
+    <!-- PWA Settings -->
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#0f172a">
+    
+    <!-- Inline Manifest -->
+    <link rel="manifest" href="data:application/manifest+json;base64,ewogICJuYW1lIjogIlBhc2FwYWxhYnJhIFJlY2ljbGFqZSIsCiAgInNob3J0X25hbWUiOiAiUmVjaWNsYWplIiwKICAic3RhcnRfdXJsIjogIi4iLAogICJkaXNwbGF5IjogInN0YW5kYWxvbmUiLAogICJiYWNrZ3JvdW5kX2NvbG9yIjogIiMwZjE3MmEiLAogICJ0aGVtZV9jb2xvciI6ICIjMGYxNzJhIiwKICAiaWNvbnMiOiBbCiAgICB7CiAgICAgICJzcmMiOiAiaHR0cHM6Ly9jZG4tanNkZWxpdnIubmV0L2doL3R3aXR0ZXIvdHdlbW9qaUAvYXNzZXRzLzcyeDcyLzI2N2IucG5nIiwKICAgICAgInNpemVzIjogIjE5MngxOTIiLAogICAgICAidHlwZSI6ICJpbWFnZS9wbmciCiAgICB9CiAgXQp9">
+
+    <!-- Favicon -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>♻️</text></svg>">
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    
+    <!-- Babel -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;700&family=Rubik:wght@400;500;700;900&display=swap" rel="stylesheet">
+    
+    <!-- Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Rubik', sans-serif;
+            background-color: #0f172a; /* Slate 900 */
+            color: white;
+            height: 100vh;
+            overflow: hidden; /* Main layout fixed */
+            display: flex;
+            flex-direction: column;
+            touch-action: manipulation;
+        }
+        
+        /* Rosco Layout */
+        .rosco-wrapper {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .rosco-container {
+            position: relative;
+            width: 90%; 
+            aspect-ratio: 1 / 1; 
+            max-width: 550px;
+            max-height: 550px;
+        }
+
+        .letter-item {
+            position: absolute;
+            width: 11%; 
+            height: 11%;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 1.4rem;
+            border: 3px solid white;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.4);
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        /* Status Colors */
+        .status-pending { background: linear-gradient(145deg, #3b82f6, #1d4ed8); color: white; }
+        .status-current { background: linear-gradient(145deg, #f59e0b, #d97706); transform: scale(1.3); z-index: 20; border-color: #fffbeb; box-shadow: 0 0 25px rgba(245, 158, 11, 0.6); }
+        .status-correct { background: linear-gradient(145deg, #22c55e, #15803d); border-color: #86efac; }
+        .status-wrong { background: linear-gradient(145deg, #ef4444, #b91c1c); border-color: #fca5a5; }
+        .status-skipped { background: linear-gradient(145deg, #64748b, #475569); opacity: 0.6; transform: scale(0.9); }
+
+        .definition-text {
+            font-size: 1.8rem;
+            line-height: 1.4;
+            font-weight: 600;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+
+        /* Scrollable Left Panel */
+        .left-panel-content {
+            overflow-y: auto;
+            scrollbar-width: thin;
+            scrollbar-color: #334155 #0f172a;
+        }
+
+        /* Responsive Tweaks */
+        @media (max-width: 1280px) {
+            .definition-text { font-size: 1.5rem; }
+        }
+
+        @media (max-width: 1024px) {
+            .rosco-container { max-width: 400px; max-height: 400px; }
+            .letter-item { font-size: 1rem; }
+            .definition-text { font-size: 1.3rem; }
+        }
+
+        @media (max-width: 768px) {
+            body { height: 100vh; overflow: auto; }
+            .rosco-container { width: 85vw; margin: 1rem 0; max-height: 40vh; }
+            .letter-item { font-size: 0.9rem; width: 10%; height: 10%; }
+            .definition-text { font-size: 1.2rem; }
+            /* On mobile, reset overflow for body scroll */
+            .left-panel-content { overflow: visible; }
+        }
+    </style>
+</head>
+<body>
+    <div id="root" class="h-full"></div>
+
+    <script type="text/babel">
+        // --- DATA: BANCO DE PREGUNTAS ---
+        const QUESTION_BANK = {
+            A: [
+                { q: "Contenedor donde debemos depositar el papel y el cartón.", a: "Azul" },
+                { q: "Residuo líquido de la cocina que contamina mucho el agua si se tira por el fregadero.", a: "Aceite" },
+                { q: "Material del que están hechas las latas de refresco, que es 100% reciclable.", a: "Aluminio" }
+            ],
+            B: [
+                // CORREGIDO: Eliminada la respuesta "Marrón" que no tiene B.
+                { q: "Objeto flexible de plástico o papel que usamos para transportar cosas o tirar la basura.", a: "Bolsa" }, 
+                { q: "Tipo de residuo orgánico que puede descomponerse de forma natural.", a: "Biorresiduo" },
+                { q: "Envase para líquidos que suele ser de vidrio o plástico.", a: "Botella" }
+            ],
+            C: [
+                { q: "Material fabricado con pasta de papel que debe ir al contenedor azul.", a: "Cartón" },
+                { q: "Proceso natural o artificial por el cual la materia orgánica se transforma en abono.", a: "Compostaje" },
+                { q: "Recipiente grande situado en la calle para depositar la basura separada.", a: "Contenedor" }
+            ],
+            D: [
+                { q: "Proceso por el cual algo se deshace o pudre, volviendo a la naturaleza.", a: "Descomposición" },
+                { q: "Material inservible que tiramos a la basura.", a: "Desecho" }
+            ],
+            E: [
+                { q: "Objeto que sirve para contener, proteger y presentar mercancías. Los de plástico van al amarillo.", a: "Envase" },
+                { q: "Ciencia que estudia las relaciones de los seres vivos entre sí y con su entorno.", a: "Ecología" },
+                { q: "Sistema económico cuyo objetivo es producir bienes y servicios reduciendo el consumo (Economía...).", a: "Circular", contains: true }
+            ],
+            F: [
+                { q: "Recipiente de vidrio, generalmente pequeño, que va al contenedor verde (sin tapa).", a: "Frasco" },
+                { q: "Conjunto de animales de una región, que sufren la contaminación por plásticos.", a: "Fauna" }
+            ],
+            G: [
+                { q: "Color del contenedor para restos que no se pueden reciclar (generalmente con tapa naranja o gris).", a: "Gris" },
+                { q: "Residuo de cocina (aceite usado) que NUNCA debe tirarse por el fregadero.", a: "Grasa" }
+            ],
+            H: [
+                { q: "Abono orgánico natural que resulta del compostaje.", a: "Humus" },
+                { q: "Acción de hacer algo repetidamente. Reciclar debe convertirse en uno de tus...", a: "Hábitos" }
+            ],
+            I: [
+                { q: "Forma de casa esquimal que suelen tener los contenedores de vidrio.", a: "Iglú" },
+                { q: "Residuos que tiramos por error en el contenedor equivocado.", a: "Impropios" }
+            ],
+            J: [
+                { q: "Objeto para jugar. Si es de plástico duro y no es envase, NO va al amarillo, sino al punto limpio.", a: "Juguete" },
+                { q: "Contiene la J. Envase de cartón que se debe plegar antes de tirar al contenedor azul.", a: "Caja", contains: true }
+            ],
+            K: [
+                { q: "Unidad de medida de peso. Generamos más de un... de basura al día por persona.", a: "Kilo" },
+                { q: "Empieza por K. Distancia. Para contaminar menos debemos consumir productos de ... cero.", a: "Kilómetro" }
+            ],
+            L: [
+                { q: "Envase metálico que va al contenedor amarillo.", a: "Lata" },
+                { q: "Líquidos tóxicos que rezuman de la basura acumulada en vertederos.", a: "Lixiviados" }
+            ],
+            M: [
+                { q: "Color del contenedor para residuos orgánicos.", a: "Marrón" },
+                { q: "Sustancia con la que está hecha un objeto.", a: "Material" }
+            ],
+            N: [
+                { q: "Medio ambiente que debemos proteger reciclando.", a: "Naturaleza" },
+                { q: "Fruta cuya cáscara es un residuo orgánico perfecto para compost.", a: "Naranja" }
+            ],
+            O: [
+                { q: "Tipo de residuo que proviene de seres vivos (restos de comida).", a: "Orgánico" },
+                { q: "Metal precioso que se puede recuperar reciclando electrónica.", a: "Oro" }
+            ],
+            P: [
+                { q: "Material sintético derivado del petróleo. Sus envases van al amarillo.", a: "Plástico" },
+                { q: "Material hecho de fibras vegetales. Va al azul.", a: "Papel" },
+                { q: "Instalación donde llevar residuos especiales.", a: "Punto Limpio" }
+            ],
+            Q: [
+                { q: "Tipo de contaminante o residuo peligroso (pinturas, disolventes).", a: "Químico" },
+                { q: "Lo que NO se debe hacer con los residuos en el campo.", a: "Quemar" }
+            ],
+            R: [
+                { q: "Las tres erres: Reducir, Reutilizar y...", a: "Reciclar" },
+                { q: "Todo material que sobra al realizar un trabajo o actividad.", a: "Residuo" }
+            ],
+            S: [
+                { q: "Acción fundamental para reciclar: poner cada cosa en su lugar.", a: "Separar" },
+                { q: "Satisfacer las necesidades actuales sin comprometer el futuro.", a: "Sostenibilidad" }
+            ],
+            T: [
+                { q: "Envase de cartón, plástico y aluminio (leche, zumo). Va al amarillo.", a: "Tetrabrik" },
+                { q: "Pieza que cierra las botellas.", a: "Tapón" }
+            ],
+            U: [
+                { q: "Tipo de residuo generado en las ciudades (Residuo Sólido...).", a: "Urbano" },
+                { q: "Lo contrario de 'Tirar'.", a: "Usar" }
+            ],
+            V: [
+                { q: "Material transparente que se recicla infinitas veces. Va al verde.", a: "Vidrio" },
+                { q: "Color del contenedor para botellas de cristal.", a: "Verde" },
+                { q: "Lugar donde se entierra la basura que no se recicla.", a: "Vertedero" }
+            ],
+            X: [
+                { q: "Contiene la X. Proceso químico de los metales al aire libre.", a: "Oxidación" },
+                { q: "Contiene la X. Aparato para apagar fuegos.", a: "Extintor" }
+            ],
+            Y: [
+                { q: "Alimento lácteo cuyo envase de plástico va al contenedor amarillo.", a: "Yogur" }
+            ],
+            Z: [
+                { q: "Contiene la Z. Color del contenedor de papel.", a: "Azul" },
+                { q: "Bebida de frutas. Su envase (brik) va al amarillo.", a: "Zumo" }
+            ]
+        };
+
+        const ALPHABET = "ABCDEFGHIJKLMNÑOPQRSTUVWXYZ".split("").filter(l => QUESTION_BANK[l]);
+
+        // --- COMPONENTES ---
+
+        const Timer = ({ duration, onTimeUp, isActive, resetTrigger }) => {
+            const [timeLeft, setTimeLeft] = React.useState(duration);
+
+            React.useEffect(() => {
+                setTimeLeft(duration);
+            }, [resetTrigger, duration]);
+
+            React.useEffect(() => {
+                if (!isActive || timeLeft <= 0) return;
+                const timerId = setInterval(() => {
+                    setTimeLeft(prev => prev - 1);
+                }, 1000);
+                return () => clearInterval(timerId);
+            }, [isActive, timeLeft]);
+
+            React.useEffect(() => {
+                if (timeLeft === 0 && isActive) {
+                    onTimeUp();
+                }
+            }, [timeLeft, isActive, onTimeUp]);
+
+            const getTimerColor = () => {
+                if (timeLeft > duration * 0.5) return 'bg-green-500';
+                if (timeLeft > duration * 0.2) return 'bg-yellow-500';
+                return 'bg-red-600 animate-pulse';
+            };
+
+            return (
+                <div className="w-full mt-4 bg-slate-800 p-4 rounded-xl shadow-lg border border-slate-700">
+                    <div className="flex justify-between items-center mb-2">
+                        <span className="text-slate-300 text-sm md:text-lg font-bold uppercase">Tiempo Restante</span>
+                        <span className={`text-4xl md:text-5xl font-black font-mono leading-none ${timeLeft <= 5 ? 'text-red-500 animate-pulse' : 'text-white'}`}>
+                            {timeLeft}<span className="text-lg text-slate-500">s</span>
+                        </span>
+                    </div>
+                    <div className="w-full bg-slate-900 h-4 rounded-full overflow-hidden border border-slate-700">
+                        <div 
+                            className={`h-full ${getTimerColor()} transition-all duration-1000 ease-linear shadow-[0_0_15px_rgba(255,255,255,0.3)]`}
+                            style={{ width: `${(timeLeft / duration) * 100}%` }}
+                        ></div>
+                    </div>
+                </div>
+            );
+        };
+
+        const Rosco = ({ letters, currentIndex, definitions }) => {
+            const radius = 42; 
+            const angleStep = (2 * Math.PI) / letters.length;
+
+            return (
+                <div className="rosco-container">
+                    {/* Letras Circulares */}
+                    {letters.map((letter, index) => {
+                        const angle = index * angleStep - Math.PI / 2;
+                        const x = 50 + radius * Math.cos(angle);
+                        const y = 50 + radius * Math.sin(angle);
+                        
+                        let statusClass = "status-pending";
+                        const letterData = definitions.find(d => d.char === letter);
+                        
+                        if (index === currentIndex) statusClass = "status-current";
+                        else if (letterData.status === 'correct') statusClass = "status-correct";
+                        else if (letterData.status === 'wrong') statusClass = "status-wrong";
+                        else if (letterData.status === 'skipped') statusClass = "status-skipped";
+
+                        return (
+                            <div 
+                                key={letter}
+                                className={`letter-item ${statusClass}`}
+                                style={{ left: `calc(${x}% - 5.5%)`, top: `calc(${y}% - 5.5%)` }}
+                            >
+                                {letter}
+                            </div>
+                        );
+                    })}
+                </div>
+            );
+        };
+
+        const Game = () => {
+            const [gameState, setGameState] = React.useState('setup'); 
+            const [definitions, setDefinitions] = React.useState([]);
+            const [currentIndex, setCurrentIndex] = React.useState(0);
+            const [timePerTurn, setTimePerTurn] = React.useState(20);
+            const [inputAnswer, setInputAnswer] = React.useState("");
+            const [showAnswer, setShowAnswer] = React.useState(false);
+            const [score, setScore] = React.useState({ correct: 0, wrong: 0 });
+
+            const startGame = () => {
+                const newDefinitions = ALPHABET.map(char => {
+                    const options = QUESTION_BANK[char];
+                    const randomOption = options[Math.floor(Math.random() * options.length)];
+                    return {
+                        char,
+                        status: 'pending', 
+                        question: randomOption.q,
+                        answer: randomOption.a,
+                        contains: randomOption.contains || false
+                    };
+                });
+                setDefinitions(newDefinitions);
+                setCurrentIndex(0);
+                setScore({ correct: 0, wrong: 0 });
+                setGameState('playing');
+                setInputAnswer("");
+                setShowAnswer(false);
+            };
+
+            const getCurrentItem = () => definitions[currentIndex];
+
+            const moveToNext = () => {
+                let nextIndex = currentIndex + 1;
+                let loops = 0;
+                while (loops < 2) { 
+                    if (nextIndex >= definitions.length) {
+                        nextIndex = 0;
+                        loops++;
+                    }
+                    if (definitions[nextIndex].status === 'pending' || definitions[nextIndex].status === 'skipped') {
+                        setCurrentIndex(nextIndex);
+                        setInputAnswer("");
+                        setShowAnswer(false);
+                        return;
+                    }
+                    nextIndex++;
+                }
+                endGame();
+            };
+
+            const endGame = () => {
+                setGameState('finished');
+                confetti({
+                    particleCount: 200,
+                    spread: 100,
+                    origin: { y: 0.6 }
+                });
+            };
+
+            const handleAnswer = (isCorrect) => {
+                const newDefs = [...definitions];
+                newDefs[currentIndex].status = isCorrect ? 'correct' : 'wrong';
+                setDefinitions(newDefs);
+                
+                setScore(prev => ({
+                    correct: prev.correct + (isCorrect ? 1 : 0),
+                    wrong: prev.wrong + (isCorrect ? 0 : 1)
+                }));
+
+                setTimeout(() => {
+                    const remaining = newDefs.filter(d => d.status === 'pending' || d.status === 'skipped');
+                    if (remaining.length === 0) {
+                        endGame();
+                    } else {
+                        moveToNext();
+                    }
+                }, 500);
+            };
+
+            const handleSkip = () => {
+                const newDefs = [...definitions];
+                newDefs[currentIndex].status = 'skipped'; 
+                setDefinitions(newDefs);
+                moveToNext();
+            };
+
+            const handleTimeUp = React.useCallback(() => {
+                setShowAnswer(true);
+            }, []);
+
+            const checkTextAnswer = (e) => {
+                e.preventDefault();
+                const cleanInput = inputAnswer.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+                const cleanAnswer = getCurrentItem().answer.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+                
+                if (cleanInput === cleanAnswer) {
+                    handleAnswer(true);
+                } else {
+                    alert("Respuesta incorrecta. La correcta era: " + getCurrentItem().answer);
+                    handleAnswer(false);
+                }
+            };
+
+            // ---- VISTAS ----
+
+            if (gameState === 'setup') {
+                return (
+                    <div className="flex flex-col items-center justify-center min-h-screen p-4 bg-slate-900 text-center overflow-auto">
+                        <div className="max-w-4xl w-full grid md:grid-cols-2 gap-12 items-center">
+                            <div>
+                                <div className="text-8xl mb-2">♻️</div>
+                                <h1 className="text-6xl font-black text-transparent bg-clip-text bg-gradient-to-r from-green-400 to-blue-500 mb-4">RECICLAJE</h1>
+                                <h2 className="text-3xl text-white mb-6">Juego de Pasapalabra</h2>
+                                <p className="text-slate-400 text-lg mb-8">Repaso interactivo para 2º ESO.</p>
+                            </div>
+                            
+                            <div className="bg-slate-800 p-8 rounded-3xl shadow-2xl border border-slate-700">
+                                <label className="block text-slate-400 mb-3 text-lg font-medium">Segundos por turno:</label>
+                                <div className="flex items-center justify-center gap-4 mb-8">
+                                    <button onClick={() => setTimePerTurn(Math.max(5, timePerTurn - 5))} className="w-12 h-12 bg-slate-700 rounded-full text-xl hover:bg-slate-600">-</button>
+                                    <span className="text-4xl font-bold font-mono w-20">{timePerTurn}</span>
+                                    <button onClick={() => setTimePerTurn(timePerTurn + 5)} className="w-12 h-12 bg-slate-700 rounded-full text-xl hover:bg-slate-600">+</button>
+                                </div>
+                                
+                                <button 
+                                    onClick={startGame}
+                                    className="w-full py-5 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-2xl text-2xl font-bold hover:scale-105 transition-transform shadow-xl hover:shadow-blue-500/20"
+                                >
+                                    ¡JUGAR!
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            if (gameState === 'finished') {
+                return (
+                    <div className="flex flex-col items-center justify-center min-h-screen text-center p-4 bg-slate-900 overflow-auto">
+                        <h1 className="text-6xl font-black text-white mb-12">¡RESULTADOS!</h1>
+                        <div className="flex gap-12 mb-16 justify-center flex-wrap">
+                            <div className="bg-slate-800 p-8 rounded-3xl w-64 border-b-8 border-green-500 shadow-2xl transform hover:scale-105 transition-transform">
+                                <div className="text-8xl font-black text-green-500 mb-2">{score.correct}</div>
+                                <div className="text-xl uppercase tracking-widest text-slate-400 font-bold">Aciertos</div>
+                            </div>
+                            <div className="bg-slate-800 p-8 rounded-3xl w-64 border-b-8 border-red-500 shadow-2xl transform hover:scale-105 transition-transform">
+                                <div className="text-8xl font-black text-red-500 mb-2">{score.wrong}</div>
+                                <div className="text-xl uppercase tracking-widest text-slate-400 font-bold">Fallos</div>
+                            </div>
+                        </div>
+                        <button 
+                            onClick={() => setGameState('setup')}
+                            className="px-10 py-4 bg-white text-slate-900 rounded-full text-xl font-black hover:bg-gray-200 transition-colors shadow-lg"
+                        >
+                            VOLVER AL INICIO
+                        </button>
+                    </div>
+                );
+            }
+
+            const currentItem = getCurrentItem();
+
+            return (
+                <div className="flex flex-col md:flex-row h-full w-full bg-slate-900 overflow-hidden">
+                    
+                    {/* LEFT PANEL: Question & Controls */}
+                    <div className="w-full md:w-3/5 p-4 md:p-8 flex flex-col relative bg-slate-900 md:border-r border-slate-800 shadow-2xl z-20 left-panel-content">
+                        
+                        {/* Header Score (Mini) - Fixed at top of panel but scrolls with it if needed, or better, stays relative */}
+                        <div className="flex gap-6 mb-4 md:mb-8 md:absolute md:top-6 md:left-8">
+                            <div className="flex items-center gap-2 bg-slate-800 px-4 py-2 rounded-full border border-slate-700 shadow-md">
+                                <div className="w-4 h-4 rounded-full bg-green-500 shadow-[0_0_10px_#22c55e]"></div>
+                                <span className="font-mono font-bold text-xl">{score.correct}</span>
+                            </div>
+                            <div className="flex items-center gap-2 bg-slate-800 px-4 py-2 rounded-full border border-slate-700 shadow-md">
+                                <div className="w-4 h-4 rounded-full bg-red-500 shadow-[0_0_10px_#ef4444]"></div>
+                                <span className="font-mono font-bold text-xl">{score.wrong}</span>
+                            </div>
+                        </div>
+
+                        <div className="max-w-2xl mx-auto w-full flex flex-col justify-center h-full pt-4 md:pt-0">
+                            
+                            {/* Clue Badge */}
+                            <div className="mb-4 md:mb-6 flex justify-center md:justify-start">
+                                <div className={`inline-flex items-center px-4 py-2 md:px-6 md:py-3 rounded-2xl text-xl md:text-2xl font-black uppercase tracking-wider border-4 shadow-lg ${currentItem.contains ? 'bg-amber-900/40 text-amber-400 border-amber-500' : 'bg-blue-900/40 text-blue-400 border-blue-500'}`}>
+                                    <span className="text-4xl md:text-5xl mr-4 drop-shadow-md">{currentItem.char}</span>
+                                    <span>{currentItem.contains ? 'CONTIENE' : 'EMPIEZA'}</span>
+                                </div>
+                            </div>
+
+                            {/* Question Text */}
+                            <div className="definition-text text-white mb-6 md:mb-8 min-h-[120px] flex items-center">
+                                {currentItem.question}
+                            </div>
+                            
+                            {/* Teacher Helper (Answer) */}
+                            <div className="h-12 mb-4 flex items-center">
+                                {showAnswer ? (
+                                    <div className="text-yellow-400 font-black text-3xl md:text-4xl animate-fade-in flex items-center gap-4 bg-yellow-900/20 px-4 py-2 rounded-lg border border-yellow-500/30">
+                                        <span>👉</span>
+                                        {currentItem.answer}
+                                    </div>
+                                ) : (
+                                    <button 
+                                        onClick={() => setShowAnswer(true)}
+                                        className="text-slate-500 hover:text-slate-300 text-sm font-bold uppercase tracking-widest transition-colors flex items-center gap-2"
+                                    >
+                                        <span>👁️</span> Ver Respuesta
+                                    </button>
+                                )}
+                            </div>
+
+                            {/* Main Controls */}
+                            <div className="grid grid-cols-3 gap-3 md:gap-5 mb-6 md:mb-8">
+                                <button 
+                                    onClick={() => handleAnswer(false)}
+                                    className="py-4 md:py-5 bg-red-500/10 border-2 border-red-600/50 text-red-500 rounded-2xl hover:bg-red-600 hover:text-white hover:border-red-600 text-lg md:text-xl font-bold transition-all transform active:scale-95 shadow-lg"
+                                >
+                                    MAL ✕
+                                </button>
+                                <button 
+                                    onClick={handleSkip}
+                                    className="py-4 md:py-5 bg-slate-800 border-2 border-slate-600 text-slate-300 rounded-2xl hover:bg-slate-700 hover:border-slate-500 hover:text-white text-base md:text-lg font-bold transition-all uppercase tracking-wider transform active:scale-95 shadow-lg"
+                                >
+                                    PASA
+                                </button>
+                                <button 
+                                    onClick={() => handleAnswer(true)}
+                                    className="py-4 md:py-5 bg-green-500/10 border-2 border-green-600/50 text-green-500 rounded-2xl hover:bg-green-600 hover:text-white hover:border-green-600 text-lg md:text-xl font-bold transition-all transform active:scale-95 shadow-lg"
+                                >
+                                    BIEN ✓
+                                </button>
+                            </div>
+
+                            {/* Timer Component */}
+                            <Timer 
+                                duration={timePerTurn} 
+                                onTimeUp={handleTimeUp} 
+                                isActive={gameState === 'playing' && !showAnswer} 
+                                resetTrigger={currentIndex}
+                            />
+                        </div>
+                    </div>
+
+                    {/* RIGHT PANEL: Rosco */}
+                    <div className="w-full md:w-2/5 bg-slate-950 flex items-center justify-center p-4 relative overflow-hidden h-[40vh] md:h-full order-first md:order-last border-b-4 md:border-b-0 md:border-l-4 border-slate-800">
+                        {/* Background subtle effect */}
+                        <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-blue-900/10 via-slate-950 to-slate-950"></div>
+                        
+                        <div className="rosco-wrapper z-10">
+                            <Rosco letters={ALPHABET} currentIndex={currentIndex} definitions={definitions} />
+                            
+                            {/* Center Logo in Rosco */}
+                            <div className="absolute flex flex-col items-center justify-center opacity-30 pointer-events-none select-none">
+                                <span className="text-6xl mb-2">♻️</span>
+                                <span className="text-slate-500 font-black text-4xl">2ºESO</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Input Hidden (Optional for keyboard users) */}
+                    <form onSubmit={checkTextAnswer} className="absolute bottom-4 left-4 opacity-0 pointer-events-none">
+                        <input value={inputAnswer} onChange={(e) => setInputAnswer(e.target.value)} />
+                    </form>
+
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<Game />);
+    </script>
+</body>
+</html>
